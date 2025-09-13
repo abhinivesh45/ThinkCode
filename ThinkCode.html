@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Campus Chatbot</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #5e85be;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 90vh;
+        }
+        #chat-container {
+            width: 400px;
+            max-width: 100%;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #chat-window {
+            flex-grow: 1;
+            padding: 15px;
+            overflow-y: auto;
+            border-bottom: 1px solid #ddd;
+            height: 350px;
+        }
+        .message {
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+        .message.user {
+            text-align: right;
+            color: #007bff;
+            font-weight: bold;
+        }
+        .message.bot {
+            text-align: left;
+            color: #333;
+        }
+        #input-area {
+            display: flex;
+            padding: 10px;
+            background: #fafafa;
+        }
+        #user-input {
+            flex-grow: 1;
+            padding: 10px;
+            font-size: 1em;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        #send-button {
+            padding: 10px 16px;
+            margin-left: 8px;
+            font-size: 1em;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+        #send-button:hover {
+            background: #0056b3;
+        }
+        #send-button:disabled {
+            background: #a0cfff;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="chat-container">
+        <div id="chat-window" role="log" aria-live="polite" aria-relevant="additions"></div>
+        <div id="input-area">
+            <input type="text" id="user-input" placeholder="Type your message..." aria-label="Message input" autocomplete="off" />
+            <button id="send-button" aria-label="Send message">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+
+        function appendMessage(text, sender) {
+            const msgElem = document.createElement('p');
+            msgElem.className = message ${sender};
+            msgElem.textContent = sender === 'user' ? You: ${text} : Bot: ${text};
+            chatWindow.appendChild(msgElem);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) {
+                alert('Please enter a message.');
+                return;
+            }
+
+            appendMessage(message, 'user');
+            userInput.value = '';
+            userInput.disabled = true;
+            sendButton.disabled = true;
+
+            try {
+                // Make sure this URL matches your backend endpoint
+                const response = await fetch('/webhooks/rest/webhook', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message }) // sending as { message: "text" }
+                });
+
+                if (!response.ok) {
+                    throw new Error(Server error: ${response.status});
+                }
+
+                const data = await response.json();
+
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(msg => {
+                        if (msg.text) {
+                            appendMessage(msg.text, 'bot');
+                        }
+                    });
+                } else {
+                    appendMessage('Sorry, no response from the bot.', 'bot');
+                }
+            } catch (error) {
+                appendMessage(Error: ${error.message}, 'bot');
+            } finally {
+                userInput.disabled = false;
+                sendButton.disabled = false;
+                userInput.focus();
+            }
+        }
+
+        sendButton.addEventListener('click', sendMessage);
+
+        userInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+        window.onload = () => userInput.focus();
+    </script>
+</body>
+</html>
